@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#15171a" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Rapports">
+  <meta name="format-detection" content="telephone=no">
+  <title>Mes Rapports</title>
+  <meta name="claude:search" content="Journal de rapports quotidiens pour noter chaque jour ce que l'on a fait, à n'importe quelle date. On y ajoute des étiquettes colorées dont des étiquettes spéciales, un ressenti, des heures et des tâches, puis on retrouve tout par recherche, calendrier et statistiques. Interface claire façon application iPhone avec barre d'onglets en bas. Aussi appelé carnet de bord, journal de travail ou rapport journalier.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1 id="viewTitle">Écrire</h1>
+    <div class="topbar-actions">
+      <button class="icon-btn" id="lockBtn" aria-label="Verrouiller" hidden>🔒</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ÉCRIRE -->
+    <section class="view active" id="view-write" aria-label="Écrire un rapport">
+      <p class="greeting" id="greeting" hidden></p>
+      <div class="card">
+        <div class="row">
+          <label class="field grow">
+            <span>Date</span>
+            <input type="date" id="fDate" required>
+          </label>
+          <div class="date-shortcuts">
+            <button type="button" class="chip-btn" data-shift="-1">Hier</button>
+            <button type="button" class="chip-btn" data-shift="0">Auj.</button>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>Titre</span>
+          <input type="text" id="fTitle" placeholder="Ex. : Chantier, réunion client…" maxlength="120" autocomplete="off">
+        </label>
+
+        <div class="field" data-field="showTags">
+          <span>Étiquettes</span>
+          <div class="tag-picker" id="fTags"></div>
+        </div>
+
+        <div class="field" data-field="showMood">
+          <span>Ressenti de la journée</span>
+          <div class="mood-picker" id="fMood" role="radiogroup">
+            <button type="button" data-mood="1" aria-label="Très mauvais">😣</button>
+            <button type="button" data-mood="2" aria-label="Mauvais">😕</button>
+            <button type="button" data-mood="3" aria-label="Moyen">😐</button>
+            <button type="button" data-mood="4" aria-label="Bien">🙂</button>
+            <button type="button" data-mood="5" aria-label="Excellent">😄</button>
+          </div>
+        </div>
+
+        <div class="row">
+          <label class="field grow" data-field="showHours">
+            <span>Heures travaillées</span>
+            <input type="number" id="fHours" inputmode="decimal" min="0" max="24" step="0.25" placeholder="0">
+          </label>
+          <label class="field grow" data-field="showPlace">
+            <span>Lieu</span>
+            <input type="text" id="fPlace" placeholder="Optionnel" maxlength="80" autocomplete="off">
+          </label>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <span>Ce que j'ai fait</span>
+            <div class="mini-actions" data-field="showInsert">
+              <button type="button" class="link-btn" id="insertTime">+ Heure</button>
+              <button type="button" class="link-btn" id="insertBullet">+ Puce</button>
+              <button type="button" class="link-btn" id="insertTask">+ Tâche</button>
+              <button type="button" class="link-btn" id="insertTemplate">Modèle</button>
+            </div>
+          </div>
+          <textarea id="fContent" rows="8" placeholder="Décris ta journée… (astuce : appuie sur le micro du clavier pour dicter)"></textarea>
+          <div class="meta-line"><span id="wordCount">0 mot</span><span id="draftState"></span></div>
+        </div>
+
+        <label class="switch-line" data-field="showPinned">
+          <input type="checkbox" id="fPinned">
+          <span>⭐ Marquer comme favori</span>
+        </label>
+
+        <div class="actions">
+          <button type="button" class="btn ghost" id="resetBtn">Nouveau</button>
+          <button type="button" class="btn danger" id="deleteBtn" hidden>Supprimer</button>
+          <button type="button" class="btn primary" id="saveBtn">Enregistrer</button>
+        </div>
+      </div>
+      <p class="hint" id="editHint" hidden></p>
+    </section>
+
+    <!-- RAPPORTS -->
+    <section class="view" id="view-list" aria-label="Liste des rapports">
+      <div class="search-wrap">
+        <input type="search" id="search" placeholder="Rechercher dans les rapports…" autocomplete="off">
+      </div>
+      <div class="filter-bar" id="filterBar"></div>
+      <div class="row filter-row">
+        <select id="sortSel" aria-label="Trier">
+          <option value="date-desc">Plus récents</option>
+          <option value="date-asc">Plus anciens</option>
+          <option value="updated">Modifiés récemment</option>
+        </select>
+        <select id="rangeSel" aria-label="Période">
+          <option value="all">Toutes les dates</option>
+          <option value="7">7 derniers jours</option>
+          <option value="30">30 derniers jours</option>
+          <option value="month">Ce mois-ci</option>
+          <option value="year">Cette année</option>
+        </select>
+      </div>
+      <p class="result-count" id="resultCount"></p>
+      <div id="reportList" class="report-list"></div>
+    </section>
+
+    <!-- CALENDRIER -->
+    <section class="view" id="view-calendar" aria-label="Calendrier">
+      <div class="card">
+        <div class="cal-head">
+          <button class="icon-btn" id="calPrev" aria-label="Mois précédent">‹</button>
+          <h2 id="calLabel"></h2>
+          <button class="icon-btn" id="calNext" aria-label="Mois suivant">›</button>
+        </div>
+        <div class="cal-grid cal-dow" id="calDow"></div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+      <h3 class="section-title" id="calDayTitle"></h3>
+      <div id="calDayList" class="report-list"></div>
+    </section>
+
+    <!-- STATS -->
+    <section class="view" id="view-stats" aria-label="Statistiques">
+      <div class="stat-grid" id="statGrid"></div>
+      <div class="card">
+        <h3 class="card-title">Rapports par semaine (12 dernières)</h3>
+        <div class="bars" id="weekBars"></div>
+      </div>
+      <div class="card">
+        <h3 class="card-title">Étiquettes les plus utilisées</h3>
+        <div id="tagStats"></div>
+      </div>
+      <div class="card">
+        <h3 class="card-title">Ressenti moyen (30 jours)</h3>
+        <div class="mood-strip" id="moodStrip"></div>
+      </div>
+    </section>
+
+    <!-- RÉGLAGES -->
+    <section class="view" id="view-settings" aria-label="Réglages">
+      <div class="card" id="customCard">
+        <h3 class="card-title">🎨 Personnalisation</h3>
+        <p class="muted">Tout s'applique immédiatement. Touche une rubrique pour l'ouvrir.</p>
+
+        <details class="group" open>
+          <summary>Thème et couleurs</summary>
+          <div class="preset-grid" id="presetGrid"></div>
+          <label class="field"><span>Mode</span>
+            <select id="themeSel">
+              <option value="auto">Automatique (comme l'iPhone)</option>
+              <option value="light">Toujours clair</option>
+              <option value="dark">Toujours sombre</option>
+            </select></label>
+          <div class="color-row">
+            <label><input type="color" data-c="accent"><span>Couleur principale</span></label>
+            <label><input type="color" data-c="bgLight"><span>Fond (clair)</span></label>
+            <label><input type="color" data-c="bgDark"><span>Fond (sombre)</span></label>
+          </div>
+          <label class="field"><span>Décor du fond</span>
+            <select data-c="bgStyle">
+              <option value="plain">Uni</option>
+              <option value="gradient">Dégradé</option>
+              <option value="dots">Points</option>
+              <option value="lines">Lignes de cahier</option>
+            </select></label>
+          <label class="field"><span>Style des cartes</span>
+            <select data-c="cardStyle">
+              <option value="border">Avec bordure</option>
+              <option value="shadow">Avec ombre</option>
+              <option value="flat">Plat</option>
+            </select></label>
+        </details>
+
+        <details class="group">
+          <summary>Texte</summary>
+          <label class="field"><span>Police</span>
+            <select data-c="font">
+              <option value="system">Système (iPhone)</option>
+              <option value="rounded">Arrondie</option>
+              <option value="serif">Classique (avec empattements)</option>
+              <option value="mono">Machine à écrire</option>
+              <option value="hand">Manuscrite</option>
+            </select></label>
+          <label class="field"><span>Taille du texte : <b id="fontSizeVal"></b></span>
+            <input type="range" data-c="fontSize" min="14" max="22" step="1"></label>
+          <label class="field"><span>Format des dates</span>
+            <select data-c="dateFormat">
+              <option value="short">Court (sam. 19 déc.)</option>
+              <option value="long">Long (samedi 19 décembre 2026)</option>
+              <option value="numeric">Chiffres (19/12/2026)</option>
+            </select></label>
+        </details>
+
+        <details class="group">
+          <summary>Forme et mouvements</summary>
+          <label class="field"><span>Arrondi des coins : <b id="radiusVal"></b></span>
+            <input type="range" data-c="radius" min="0" max="26" step="1"></label>
+          <label class="field"><span>Espacement</span>
+            <select data-c="density">
+              <option value="compact">Compact</option>
+              <option value="normal">Normal</option>
+              <option value="airy">Aéré</option>
+            </select></label>
+          <label class="switch-line"><input type="checkbox" data-c="animations"><span>Animations</span></label>
+          <label class="switch-line"><input type="checkbox" data-c="haptics"><span>Petites vibrations au toucher</span></label>
+        </details>
+
+        <details class="group">
+          <summary>Formulaire d'écriture</summary>
+          <p class="muted">Choisis les champs à afficher.</p>
+          <label class="switch-line"><input type="checkbox" data-c="showTags"><span>Étiquettes</span></label>
+          <label class="switch-line"><input type="checkbox" data-c="showMood"><span>Ressenti</span></label>
+          <label class="switch-line"><input type="checkbox" data-c="showHours"><span>Heures travaillées</span></label>
+          <label class="switch-line"><input type="checkbox" data-c="showPlace"><span>Lieu</span></label>
+          <label class="switch-line"><input type="checkbox" data-c="showPinned"><span>Favori</span></label>
+          <label class="switch-line"><input type="checkbox" data-c="showInsert"><span>Boutons + Heure / Puce / Tâche / Modèle</span></label>
+          <label class="field"><span>Texte d'exemple du titre</span>
+            <input type="text" data-c="titlePlaceholder" maxlength="80" placeholder="Ex. : Chantier, réunion client…"></label>
+          <label class="field"><span>Texte d'exemple du rapport</span>
+            <input type="text" data-c="contentPlaceholder" maxlength="120" placeholder="Décris ta journée…"></label>
+          <div class="field"><span>Emojis du ressenti (du pire au meilleur)</span>
+            <div class="emoji-row" id="moodInputs"></div></div>
+        </details>
+
+        <details class="group">
+          <summary>Navigation et accueil</summary>
+          <label class="field"><span>Nom de l'appli</span>
+            <input type="text" data-c="appName" maxlength="30"></label>
+          <label class="field"><span>Ton prénom (pour te dire bonjour)</span>
+            <input type="text" data-c="firstName" maxlength="30" placeholder="Optionnel" autocomplete="off"></label>
+          <label class="field"><span>Écran à l'ouverture</span>
+            <select data-c="startView">
+              <option value="write">Écrire</option>
+              <option value="list">Rapports</option>
+              <option value="calendar">Calendrier</option>
+              <option value="stats">Stats</option>
+            </select></label>
+          <label class="field"><span>La semaine commence le</span>
+            <select data-c="weekStart">
+              <option value="1">Lundi</option>
+              <option value="0">Dimanche</option>
+            </select></label>
+          <label class="switch-line"><input type="checkbox" data-c="tabLabels"><span>Noms sous les icônes du bas</span></label>
+          <div class="field"><span>Icônes du bas</span>
+            <div class="emoji-row" id="tabInputs"></div></div>
+        </details>
+
+        <div class="actions">
+          <button class="btn ghost small" id="copyTheme">Copier mon thème</button>
+          <button class="btn ghost small" id="pasteTheme">Coller un thème</button>
+          <button class="btn danger small" id="resetCustom">Réinitialiser</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Mes étiquettes</h3>
+        <div id="tagManager"></div>
+        <div class="row add-tag">
+          <input type="text" id="newTagName" placeholder="Nouvelle étiquette" maxlength="24" autocomplete="off">
+          <input type="color" id="newTagColor" value="#3b82f6" aria-label="Couleur">
+          <button class="btn primary small" id="addTagBtn">Ajouter</button>
+        </div>
+        <label class="switch-line">
+          <input type="checkbox" id="newTagSpecial">
+          <span>Étiquette spéciale (mise en avant + filtre rapide)</span>
+        </label>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Modèle de rapport</h3>
+        <textarea id="templateText" rows="6"></textarea>
+        <div class="actions"><button class="btn primary small" id="saveTemplate">Enregistrer le modèle</button></div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Rappel quotidien</h3>
+        <p class="muted">Affiche une bannière si tu n'as pas encore écrit ton rapport du jour après l'heure choisie.</p>
+        <div class="row">
+          <label class="switch-line grow"><input type="checkbox" id="reminderOn"><span>Activer</span></label>
+          <input type="time" id="reminderTime" value="18:00" aria-label="Heure du rappel">
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Sauvegarde & export</h3>
+        <div class="btn-col">
+          <button class="btn" id="exportJson">⬇️ Sauvegarde complète (.json)</button>
+          <button class="btn" id="exportMd">📝 Exporter en Markdown (.md)</button>
+          <button class="btn" id="exportCsv">📊 Exporter pour Excel (.csv)</button>
+          <button class="btn" id="exportPdf">🖨️ Imprimer / PDF</button>
+          <label class="btn file-btn">📂 Restaurer une sauvegarde
+            <input type="file" id="importFile" accept="application/json,.json" hidden>
+          </label>
+        </div>
+        <p class="muted" id="lastBackup"></p>
+      </div>
+
+      <div class="card" id="cloudCard" hidden>
+        <h3 class="card-title">Mes données</h3>
+        <p class="muted" id="cloudState">Connexion à ton compte…</p>
+        <p class="muted">Tes rapports sont privés : personne d'autre ne peut les lire, même si tu partages le lien. Tu les retrouves en ouvrant ce lien sur n'importe quel appareil connecté à ton compte Claude.</p>
+      </div>
+
+      <div class="card" id="syncCard">
+        <h3 class="card-title">Synchronisation (optionnel)</h3>
+        <p class="muted">Si tu lances le petit serveur <code>server.py</code> sur ton ordinateur, indique son adresse pour sauvegarder tes rapports dessus.</p>
+        <label class="field"><span>Adresse du serveur</span>
+          <input type="url" id="syncUrl" placeholder="http://192.168.1.20:8787" autocomplete="off"></label>
+        <div class="row">
+          <button class="btn small" id="syncPush">Envoyer</button>
+          <button class="btn small" id="syncPull">Récupérer</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Confidentialité</h3>
+        <p class="muted">Protège l'ouverture de l'appli par un code à 4 chiffres (stocké uniquement sur ton appareil).</p>
+        <div class="row">
+          <input type="password" id="pinInput" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="Code (4 chiffres)">
+          <button class="btn small" id="setPin">Définir</button>
+          <button class="btn small ghost" id="removePin">Retirer</button>
+        </div>
+      </div>
+
+
+      <div class="card" id="installCard">
+        <h3 class="card-title">Installer sur l'iPhone</h3>
+        <p class="muted">Dans Safari : touche <b>Partager</b> ⬆️ puis <b>« Sur l'écran d'accueil »</b>. L'appli s'ouvrira en plein écran et fonctionnera hors connexion.</p>
+      </div>
+
+      <div class="card danger-zone">
+        <button class="btn danger" id="wipeAll">Tout effacer</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="banner" id="reminderBanner" hidden>
+    <span>✍️ Tu n'as pas encore écrit ton rapport aujourd'hui.</span>
+    <button class="link-btn" id="bannerWrite">Écrire</button>
+    <button class="icon-btn" id="bannerClose" aria-label="Fermer">✕</button>
+  </div>
+
+  <nav class="tabbar" aria-label="Navigation">
+    <button class="tab active" data-view="write"><span class="ti">✏️</span><span class="tl">Écrire</span></button>
+    <button class="tab" data-view="list"><span class="ti">📚</span><span class="tl">Rapports</span></button>
+    <button class="tab" data-view="calendar"><span class="ti">📅</span><span class="tl">Calendrier</span></button>
+    <button class="tab" data-view="stats"><span class="ti">📈</span><span class="tl">Stats</span></button>
+    <button class="tab" data-view="settings"><span class="ti">⚙️</span><span class="tl">Réglages</span></button>
+  </nav>
+
+  <!-- Lecture d'un rapport -->
+  <dialog id="readDialog" class="sheet">
+    <div class="sheet-inner">
+      <div class="sheet-grip"></div>
+      <div id="readBody"></div>
+      <div class="actions">
+        <button class="btn ghost" id="readShare">Partager</button>
+        <button class="btn ghost" id="readDuplicate">Dupliquer</button>
+        <button class="btn primary" id="readEdit">Modifier</button>
+      </div>
+      <button class="btn ghost full" id="readClose">Fermer</button>
+    </div>
+  </dialog>
+
+  <!-- Verrouillage -->
+  <div class="lock-screen" id="lockScreen" hidden>
+    <div class="lock-box">
+      <div class="lock-icon">🔒</div>
+      <p>Entre ton code</p>
+      <input type="password" id="unlockInput" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="off">
+      <p class="error" id="unlockError"></p>
+    </div>
+  </div>
+
+  <dialog id="askDialog" class="sheet ask">
+    <div class="sheet-inner">
+      <p id="askMsg" class="ask-msg"></p>
+      <div class="actions">
+        <button class="btn ghost" id="askCancel">Annuler</button>
+        <button class="btn primary" id="askOk">OK</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
